@@ -28,6 +28,7 @@ export default function FarmDashboard() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [monthsAhead, setMonthsAhead] = useState(0);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [paused, setPaused] = useState(false);
   const isMobile = useIsMobile();
 
   const now = useMemo(() => {
@@ -53,6 +54,20 @@ export default function FarmDashboard() {
     setSelectedId(id);
     if (id && isMobile) setSheetOpen(true);
   };
+
+  const pauseButton = (
+    <button
+      onClick={() => setPaused((p) => !p)}
+      title={paused ? 'Lanjutkan gerakan hewan' : 'Jeda gerakan hewan'}
+      style={{
+        ...styles.pauseBtn,
+        background: paused ? '#2a3f2f' : 'rgba(10,18,12,.85)',
+        borderColor: paused ? '#5f8a6b' : '#22372a',
+      }}
+    >
+      {paused ? '\u25B6 Lanjut' : '\u23F8 Jeda'}
+    </button>
+  );
 
   const herdList = (
     <div style={{ maxHeight: isMobile ? 'none' : 260, overflowY: isMobile ? 'visible' : 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -123,7 +138,8 @@ export default function FarmDashboard() {
         </header>
 
         <div style={styles.sceneMobile}>
-          <FarmScene selectedId={selectedId} onSelect={handleSelect} now={now} />
+          <FarmScene selectedId={selectedId} onSelect={handleSelect} now={now} paused={paused} isMobile />
+          <div style={{ position: 'absolute', top: 8, right: 8 }}>{pauseButton}</div>
           {timeBar}
         </div>
 
@@ -131,7 +147,7 @@ export default function FarmDashboard() {
           <div style={{ ...styles.sideHeading, marginBottom: 6 }}>Daftar ternak</div>
           {herdList}
           <p style={{ fontSize: 9.5, color: '#5d7a66', margin: '10px 0 4px', lineHeight: 1.5 }}>
-            Model 3D: Quaternius Farm Animal Pack (CC0 1.0). Data contoh.
+            Model 3D: Quaternius Farm Animal Pack + Kenney Nature Kit (CC0 1.0). Data contoh.
           </p>
         </div>
 
@@ -168,7 +184,8 @@ export default function FarmDashboard() {
 
       <div style={styles.body}>
         <div style={styles.sceneWrap}>
-          <FarmScene selectedId={selectedId} onSelect={handleSelect} now={now} />
+          <FarmScene selectedId={selectedId} onSelect={handleSelect} now={now} paused={paused} />
+          <div style={{ position: 'absolute', top: 14, right: 14 }}>{pauseButton}</div>
           {timeBar}
         </div>
 
@@ -179,7 +196,7 @@ export default function FarmDashboard() {
             {herdList}
           </div>
           <p style={{ fontSize: 10, color: '#5d7a66', marginTop: 14, lineHeight: 1.6 }}>
-            Model 3D: Quaternius Farm Animal Pack (CC0 1.0). Data contoh - sambungkan ke database untuk produksi.
+            Model 3D: Quaternius Farm Animal Pack + Kenney Nature Kit (CC0 1.0). Data contoh - sambungkan ke database untuk produksi.
           </p>
         </aside>
       </div>
@@ -232,6 +249,17 @@ const styles: Record<string, React.CSSProperties> = {
     borderRadius: 9,
     padding: '5px 10px',
     minWidth: 76,
+  },
+  pauseBtn: {
+    border: '1px solid #22372a',
+    borderRadius: 9,
+    padding: '7px 12px',
+    color: '#e7f5e9',
+    fontSize: 12,
+    fontWeight: 600,
+    cursor: 'pointer',
+    backdropFilter: 'blur(8px)',
+    minHeight: 36,
   },
   body: { flex: 1, display: 'flex', minHeight: 0 },
   sceneWrap: { flex: 1, position: 'relative', minWidth: 0 },
