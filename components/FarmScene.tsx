@@ -6,6 +6,7 @@ import { Suspense, useMemo } from 'react';
 import { ANIMALS, PADDOCKS } from '@/lib/data';
 import AnimalMesh from './AnimalMesh';
 import PaddockFloor from './PaddockFloor';
+import Scenery from './Scenery';
 
 const SPACING = { sapi: 3.4, kambing: 1.9 } as const;
 
@@ -41,37 +42,43 @@ interface Props {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   now: Date;
+  isMobile?: boolean;
 }
 
-export default function FarmScene({ selectedId, onSelect, now }: Props) {
+export default function FarmScene({ selectedId, onSelect, now, isMobile = false }: Props) {
   const positions = useMemo(layout, []);
 
   return (
     <Canvas
-      shadows
-      camera={{ position: [4, 16, 26], fov: 40 }}
+      shadows={!isMobile}
+      camera={isMobile ? { position: [2, 20, 32], fov: 46 } : { position: [4, 18, 29], fov: 40 }}
       onPointerMissed={() => onSelect(null)}
       style={{ background: 'linear-gradient(#bde4ff 0%, #e9f5e1 60%, #cfe3c4 100%)' }}
-      dpr={[1, 1.75]}
+      dpr={isMobile ? [1, 1.5] : [1, 1.75]}
     >
       <Sky distance={450000} sunPosition={[8, 18, 6]} inclination={0.52} azimuth={0.25} />
+      <fog attach="fog" args={['#cfe3c4', 55, 115]} />
       <ambientLight intensity={0.8} />
       <hemisphereLight args={['#dff0ff', '#4a5f3a', 0.5]} />
       <directionalLight
         position={[12, 22, 10]}
         intensity={1.7}
-        castShadow
+        castShadow={!isMobile}
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
-        shadow-camera-left={-30}
-        shadow-camera-right={30}
-        shadow-camera-top={30}
-        shadow-camera-bottom={-30}
+        shadow-camera-left={-40}
+        shadow-camera-right={40}
+        shadow-camera-top={40}
+        shadow-camera-bottom={-40}
       />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[120, 120]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow={!isMobile}>
+        <planeGeometry args={[220, 220]} />
         <meshStandardMaterial color="#6f8f57" roughness={1} />
       </mesh>
+
+      <Suspense fallback={null}>
+        <Scenery />
+      </Suspense>
 
       {PADDOCKS.map((p) => (
         <PaddockFloor key={p.id} paddock={p} />
@@ -94,7 +101,7 @@ export default function FarmScene({ selectedId, onSelect, now }: Props) {
         enablePan
         maxPolarAngle={Math.PI / 2.1}
         minDistance={6}
-        maxDistance={70}
+        maxDistance={90}
         target={[1, 0, 1]}
       />
     </Canvas>

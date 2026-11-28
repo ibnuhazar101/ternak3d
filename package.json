@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "models": "node scripts/fetch-models.mjs",
+    "predev": "node scripts/fetch-models.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/fetch-models.mjs",
     "build": "next build",
-    "start": "next start",
-    "postinstall": "node scripts/fetch-models.mjs"
+    "start": "next start"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.3",
