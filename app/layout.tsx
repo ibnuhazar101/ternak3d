@@ -1,23 +1,25 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import Providers from './providers';
 
 export const metadata: Metadata = {
-  title: 'Ternak3D - Kandang Digital',
-  description: 'Dashboard 3D ternak sapi & kambing dengan visualisasi pertumbuhan berbasis usia dan bobot.',
+  title: 'Ternak3D',
+  description: 'Kandang digital - manajemen sapi & kambing',
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
-  userScalable: false,
-  viewportFit: 'cover',
+  themeColor: '#0b130d',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id">
-      <body style={{ margin: 0 }}>{children}</body>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }
