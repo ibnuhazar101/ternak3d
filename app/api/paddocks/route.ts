@@ -1,41 +1,42 @@
 import { NextResponse } from 'next/server';
-import { requireUser, isResponse, readJson, bad } from '@/lib/api';
-import { db } from '@/lib/db';
+import { requireUser, isResponse, readJson, bad, guarded } from '@/lib/api';
+import { db, nowISO } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
-/** GET /api/paddocks */
-export async function GET(req: Request) {
+export const GET = guarded(async (req: Request) => {
   const user = await requireUser(req);
   if (isResponse(user)) return user;
-  const { results } = await db().prepare('SELECT * FROM paddocks ORDER BY code ASC').all();
+  const d1 = await db();
+  const { results } = await d1.prepare('SELECT * FROM paddocks ORDER BY code ASC').all();
   return NextResponse.json({ paddocks: results ?? [] });
-}
+});
 
-/** POST /api/paddocks */
-export async function POST(req: Request) {
+export const POST = guarded(async (req: Request) => {
   const user = await requireUser(req);
   if (isResponse(user)) return user;
   const b = await readJson<any>(req);
   if (!b?.code?.trim()) return bad('Kode kandang wajib');
   if (!b?.name?.trim()) return bad('Nama kandang wajib');
   if (!['sapi', 'kambing'].includes(b?.species)) return bad('Spesies tidak valid');
-  const nums = ['x', 'z', 'width', 'depth'];
-  for (const k of nums) {
+  for (const k of ['x', 'z', 'width', 'depth']) {
     if (typeof b[k] !== 'number' || !Number.isFinite(b[k])) return bad(`${k} harus angka`);
   }
   if (b.width <= 0 || b.depth <= 0) return bad('Ukuran kandang harus positif');
 
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+  const d1 = await db();
   try {
-    await db()
-      .prepare('INSERT INTO paddocks (id, code, name, species, x, z, width, depth, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, b.code.trim().toUpperCase(), b.name.trim(), b.species, b.x, b.z, b.width, b.depth, new Date().toISOString())
+    await d1
+      .prepare(
+        'INSERT INTO paddocks (id, code, name, species, x, z, width, depth, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .bind(id, b.code.trim().toUpperCase(), b.name.trim(), b.species, b.x, b.z, b.width, b.depth, nowISO())
       .run();
   } catch (e: any) {
     if (String(e?.message ?? '').includes('UNIQUE')) return bad('Kode kandang sudah ada', 409);
-    return bad('Gagal menyimpan', 500);
+    throw e;
   }
-  const row = await db().prepare('SELECT * FROM paddocks WHERE id = ?').bind(id).first();
+  const row = await d1.prepare('SELECT * FROM paddocks WHERE id = ?').bind(id).first();
   return NextResponse.json({ paddock: row }, { status: 201 });
-}
+});

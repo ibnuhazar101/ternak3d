@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireUser, isResponse, readJson, bad } from '@/lib/api';
+import { requireUser, isResponse, readJson, bad, guarded } from '@/lib/api';
 import { db, nowISO, uid } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
@@ -22,18 +22,15 @@ function validate(b: any): string | null {
   return null;
 }
 
-/** GET /api/animals */
-export async function GET(req: Request) {
+export const GET = guarded(async (req: Request) => {
   const user = await requireUser(req);
   if (isResponse(user)) return user;
-  const { results } = await db()
-    .prepare('SELECT * FROM animals ORDER BY tag ASC')
-    .all();
+  const d1 = await db();
+  const { results } = await d1.prepare('SELECT * FROM animals ORDER BY tag ASC').all();
   return NextResponse.json({ animals: results ?? [] });
-}
+});
 
-/** POST /api/animals */
-export async function POST(req: Request) {
+export const POST = guarded(async (req: Request) => {
   const user = await requireUser(req);
   if (isResponse(user)) return user;
   const body = await readJson(req);
@@ -42,22 +39,32 @@ export async function POST(req: Request) {
 
   const id = uid('a');
   const ts = nowISO();
+  const d1 = await db();
   try {
-    await db()
+    await d1
       .prepare(
         `INSERT INTO animals (id, tag, species, breed, sex, birth_date, status, paddock_id, actual_weight, notes, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
-        id, body!.tag.trim().toUpperCase(), body!.species, body!.breed.trim(), body!.sex,
-        body!.birthDate, body!.status, body!.paddockId ?? null, body!.actualWeight ?? null,
-        body!.notes ?? null, ts, ts,
+        id,
+        body!.tag.trim().toUpperCase(),
+        body!.species,
+        body!.breed.trim(),
+        body!.sex,
+        body!.birthDate,
+        body!.status,
+        body!.paddockId ?? null,
+        body!.actualWeight ?? null,
+        body!.notes ?? null,
+        ts,
+        ts,
       )
       .run();
   } catch (e: any) {
     if (String(e?.message ?? '').includes('UNIQUE')) return bad('Tag sudah dipakai ternak lain', 409);
-    return bad('Gagal menyimpan: ' + (e?.message ?? 'error'), 500);
+    throw e;
   }
-  const row = await db().prepare('SELECT * FROM animals WHERE id = ?').bind(id).first();
+  const row = await d1.prepare('SELECT * FROM animals WHERE id = ?').bind(id).first();
   return NextResponse.json({ animal: row }, { status: 201 });
-}
+});
