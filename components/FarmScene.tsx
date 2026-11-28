@@ -2,15 +2,14 @@
 
 import { OrbitControls, Sky } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { Suspense, useMemo } from 'react';
+import { Suspense } from 'react';
 import { ANIMALS, PADDOCKS } from '@/lib/data';
 import AnimalMesh from './AnimalMesh';
 import PaddockFloor from './PaddockFloor';
 import Scenery from './Scenery';
 
-const SPACING = { sapi: 3.4, kambing: 1.9 } as const;
-
-function layout() {
+\/** Where each animal starts its day, spread out inside its paddock. */
+function startPositions() {
   const byPaddock: Record<string, typeof ANIMALS> = {};
   ANIMALS.forEach((a) => {
     (byPaddock[a.paddockId] ||= []).push(a);
@@ -19,35 +18,35 @@ function layout() {
   const positions: Record<string, [number, number]> = {};
   for (const [pid, list] of Object.entries(byPaddock)) {
     const pad = PADDOCKS.find((p) => p.id === pid)!;
-    const spacing = SPACING[list[0].species];
-    const usableW = pad.size[0] - 2.2;
-    const usableD = pad.size[1] - 2.2;
-    const cols = Math.max(1, Math.floor(usableW / spacing));
+    const usableW = pad.size[0] - 3;
+    const usableD = pad.size[1] - 3;
+    const cols = Math.ceil(Math.sqrt(list.length));
     const rows = Math.ceil(list.length / cols);
-
+    const stepX = usableW / cols;
+    const stepZ = usableD / rows;
     list.forEach((a, i) => {
       const cx = i % cols;
       const cz = Math.floor(i / cols);
-      const stepX = usableW / cols;
-      const stepZ = rows > 1 ? usableD / rows : 0;
-      const x = pad.position[0] - usableW / 2 + (cx + 0.5) * stepX;
-      const z = pad.position[1] - usableD / 2 + (cz + 0.5) * stepZ;
-      positions[a.id] = [x, z];
+      positions[a.id] = [
+        pad.position[0] - usableW / 2 + (cx + 0.5) * stepX,
+        pad.position[1] - usableD / 2 + (cz + 0.5) * stepZ,
+      ];
     });
   }
   return positions;
 }
 
+const START = startPositions();
+
 interface Props {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   now: Date;
+  paused?: boolean;
   isMobile?: boolean;
 }
 
-export default function FarmScene({ selectedId, onSelect, now, isMobile = false }: Props) {
-  const positions = useMemo(layout, []);
-
+export default function FarmScene({ selectedId, onSelect, now, paused = false, isMobile = false }: Props) {
   return (
     <Canvas
       shadows={!isMobile}
@@ -89,10 +88,12 @@ export default function FarmScene({ selectedId, onSelect, now, isMobile = false 
           <AnimalMesh
             key={a.id}
             animal={a}
-            position={positions[a.id]}
+            position={START[a.id]}
             now={now}
             selected={selectedId === a.id}
             onSelect={(id) => onSelect(id)}
+            paused={paused}
+            reduced={isMobile}
           />
         ))}
       </Suspense>
