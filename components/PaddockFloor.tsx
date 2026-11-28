@@ -1,12 +1,11 @@
 'use client';
 
 import { Html } from '@react-three/drei';
-import type { Paddock } from '@/lib/data';
+import type { Paddock } from '@/lib/types';
 
 const POST_SPACING = 2.2; // metres between fence posts
 
-function Fence({ size }: { size: [number, number] }) {
-  const [w, d] = size;
+function Fence({ w, d }: { w: number; d: number }) {
   const posts: [number, number][] = [];
 
   const nX = Math.max(2, Math.round(w / POST_SPACING));
@@ -45,14 +44,14 @@ function Fence({ size }: { size: [number, number] }) {
 }
 
 export default function PaddockFloor({ paddock }: { paddock: Paddock }) {
-  const [w, d] = paddock.size;
+  const { width: w, depth: d } = paddock;
   return (
-    <group position={[paddock.position[0], 0, paddock.position[1]]}>
+    <group position={[paddock.x, 0, paddock.z]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} receiveShadow>
         <planeGeometry args={[w, d]} />
         <meshStandardMaterial color="#5d7c4a" roughness={1} />
       </mesh>
-      <Fence size={paddock.size} />
+      <Fence w={w} d={d} />
       <Html position={[0, 0.05, -d / 2 - 0.9]} center distanceFactor={26}>
         <div
           style={{

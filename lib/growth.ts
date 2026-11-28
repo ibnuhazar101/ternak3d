@@ -1,18 +1,20 @@
+import type { Species, Status } from './types';
+
 export interface SpeciesProfile {
-  key: 'sapi' | 'kambing';
+  key: Species;
   label: string;
   latin: string;
-  birthWeight: number; // kg at birth
-  matureWeight: number; // kg at maturity
-  birthLength: number; // body length (m) at birth
-  adultLength: number; // body length (m) at maturity, withers-to-tail
-  growthRate: number; // k in logistic curve, per month
+  birthWeight: number;
+  matureWeight: number;
+  birthLength: number;
+  adultLength: number;
+  growthRate: number;
   gestationDays: number;
   modelUrl: string;
   accent: string;
 }
 
-export const SPECIES: Record<'sapi' | 'kambing', SpeciesProfile> = {
+export const SPECIES: Record<Species, SpeciesProfile> = {
   sapi: {
     key: 'sapi',
     label: 'Sapi',
@@ -43,26 +45,22 @@ export const SPECIES: Record<'sapi' | 'kambing', SpeciesProfile> = {
 
 /** Logistic growth: w(t) = Wm / (1 + (Wm/Wb - 1) * e^(-k t)) */
 export function predictedWeight(species: SpeciesProfile, months: number): number {
-  const t = Math.max(0, months);
-  const { matureWeight: wm, birthWeight: wb, growthRate: k } = species;
-  return wm / (1 + (wm / wb - 1) * Math.exp(-k * t));
+  const wm = species.matureWeight;
+  const wb = species.birthWeight;
+  const x = (wm / wb - 1) * Math.exp(-species.growthRate * months);
+  return wm / (1 + x);
 }
 
-/**
- * Body length in metres at a given age.
- * Scales linearly with the fraction of weight already gained, which matches
- * how skeletal length grows much flatter than weight.
- */
 export function predictedLength(species: SpeciesProfile, months: number): number {
-  const w = predictedWeight(species, months);
-  const gained = (w - species.birthWeight) / (species.matureWeight - species.birthWeight);
-  return species.birthLength + (species.adultLength - species.birthLength) * gained;
+  return species.birthLength * (predictedWeight(species, months) / species.birthWeight) ** (1 / 3);
 }
 
-export function monthsBetween(birthDate: string, at: Date): number {
-  const birth = new Date(birthDate).getTime();
-  const diffMs = at.getTime() - birth;
-  return Math.max(0, diffMs / (1000 * 60 * 60 * 24 * 30.4375));
+/** Whole months between two ISO dates. */
+export function monthsBetween(from: string, to: Date): number {
+  const a = new Date(from);
+  let months = (to.getFullYear() - a.getFullYear()) * 12 + (to.getMonth() - a.getMonth());
+  if (to.getDate() < a.getDate()) months -= 1;
+  return Math.max(0, months);
 }
 
 export function formatAge(months: number): string {
@@ -76,16 +74,4 @@ export function formatAge(months: number): string {
   return m === 0 ? y + ' thn' : y + ' thn ' + m + ' bln';
 }
 
-export interface GrowthPoint {
-  month: number;
-  weight: number;
-  length: number;
-}
-
-export function growthCurve(species: SpeciesProfile, maxMonths = 48, step = 3): GrowthPoint[] {
-  const out: GrowthPoint[] = [];
-  for (let m = 0; m <= maxMonths; m += step) {
-    out.push({ month: m, weight: predictedWeight(species, m), length: predictedLength(species, m) });
-  }
-  return out;
-}
+export type { Status };

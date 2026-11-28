@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import type { Paddock } from './data';
+import type { Paddock } from './types';
 
 /** Simple deterministic hash, 0..1 */
 export function hash01(str: string): number {
@@ -26,20 +26,21 @@ function mulberry32(seed: number) {
 /** Keep the animal's body well inside the fence. */
 const MARGIN = 1.0;
 
-/**
- * Wandering behaviour: pick a random point inside the paddock, walk there,
- * then rest for a while before choosing the next one.
- *
- * Mutates `state` in place so it can live in a ref without re-rendering.
- */
 export interface WanderState {
   target: Vector3;
   heading: number;
   speed: number;
   pauseFor: number;
   rand: () => number;
-  /** metres per second the animal is currently moving (0 while resting) */
   velocity: number;
+}
+
+/** Usable half-extent inside the fence for a body of the given length. */
+function usableHalf(paddock: Paddock, halfLength: number) {
+  return {
+    w: Math.max(0.4, paddock.width / 2 - MARGIN - halfLength),
+    d: Math.max(0.4, paddock.depth / 2 - MARGIN - halfLength),
+  };
 }
 
 export function createWanderState(animalId: string, paddock: Paddock, halfLength: number): WanderState {
@@ -58,14 +59,11 @@ export function createWanderState(animalId: string, paddock: Paddock, halfLength
 }
 
 function pickTarget(state: WanderState, paddock: Paddock, halfLength: number) {
-  const halfW = paddock.size[0] / 2 - MARGIN - halfLength;
-  const halfD = paddock.size[1] / 2 - MARGIN - halfLength;
-  const w = Math.max(0.4, halfW);
-  const d = Math.max(0.4, halfD);
+  const { w, d } = usableHalf(paddock, halfLength);
   state.target.set(
-    paddock.position[0] + (state.rand() * 2 - 1) * w,
+    paddock.x + (state.rand() * 2 - 1) * w,
     0,
-    paddock.position[1] + (state.rand() * 2 - 1) * d,
+    paddock.z + (state.rand() * 2 - 1) * d,
   );
   state.pauseFor = 1.5 + state.rand() * 5;
 }
@@ -90,7 +88,6 @@ export function stepWander(
   dt: number,
   out: Vector3,
 ): number {
-  // resting
   if (state.pauseFor > 0) {
     state.pauseFor -= dt;
     state.velocity = 0;
@@ -118,17 +115,12 @@ export function stepWander(
   const step = Math.min(state.speed * dt, dist);
   state.velocity = state.speed;
 
-  out.set(
-    pos.x + Math.sin(state.heading) * step,
-    0,
-    pos.z + Math.cos(state.heading) * step,
-  );
+  out.set(pos.x + Math.sin(state.heading) * step, 0, pos.z + Math.cos(state.heading) * step);
 
   // hard clamp: never leave the paddock, even if steering overshoots
-  const halfW = Math.max(0.4, paddock.size[0] / 2 - MARGIN - halfLength);
-  const halfD = Math.max(0.4, paddock.size[1] / 2 - MARGIN - halfLength);
-  out.x = Math.max(paddock.position[0] - halfW, Math.min(paddock.position[0] + halfW, out.x));
-  out.z = Math.max(paddock.position[1] - halfD, Math.min(paddock.position[1] + halfD, out.z));
+  const { w, d } = usableHalf(paddock, halfLength);
+  out.x = Math.max(paddock.x - w, Math.min(paddock.x + w, out.x));
+  out.z = Math.max(paddock.z - d, Math.min(paddock.z + d, out.z));
 
   return state.speed;
 }
