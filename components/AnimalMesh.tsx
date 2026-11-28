@@ -5,8 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimationMixer, Box3, LoopRepeat, Vector3 } from 'three';
 import type { Group } from 'three';
-import { PADDOCKS } from '@/lib/data';
-import type { Animal } from '@/lib/data';
+import type { Animal, Paddock } from '@/lib/types';
 import { SPECIES, monthsBetween, predictedLength } from '@/lib/growth';
 import { createWanderState, stepWander } from '@/lib/wander';
 
@@ -14,6 +13,7 @@ const WALK_SPEED_REF = 0.55; // m/s at which the Walk clip plays at 1x
 
 interface Props {
   animal: Animal;
+  paddock: Paddock;
   position: [number, number];
   now: Date;
   selected: boolean;
@@ -39,12 +39,12 @@ function longestAxis(object: any): 'x' | 'z' {
 
 export default function AnimalMesh({
   animal,
+  paddock,
   position,
   now,
   selected,
   onSelect,
   paused = false,
-  reduced = false,
 }: Props) {
   const species = SPECIES[animal.species];
   const { scene, animations } = useGLTF(species.modelUrl) as any;
@@ -54,31 +54,29 @@ export default function AnimalMesh({
   const dims = useMemo(() => measure(scene), [scene]);
   const axis = useMemo(() => longestAxis(scene), [scene]);
 
-  // body length is rounded to 1 cm so trivial date drift does not retrigger effects
-  const months = monthsBetween(animal.birthDate, now);
+  // rounded to 1 cm so trivial date drift does not retrigger effects
+  const months = monthsBetween(animal.birth_date, now);
   const bodyLength = Math.round(predictedLength(species, months) * 100) / 100;
   const scale = bodyLength / dims.length;
 
-  const paddock = useMemo(
-    () => PADDOCKS.find((p) => p.id === animal.paddockId) ?? PADDOCKS[0],
-    [animal.paddockId],
+  const halfBody = bodyLength / 2;
+  const padRect = useMemo(
+    () => ({ x: paddock.x, z: paddock.z, width: paddock.width, depth: paddock.depth }),
+    [paddock.x, paddock.z, paddock.width, paddock.depth],
   );
 
-  /* ---------------- movement ---------------- */
-  const halfBody = bodyLength / 2;
-  const wander = useRef(createWanderState(animal.id, paddock, halfBody));
+  const wander = useRef(createWanderState(animal.id, padRect as any, halfBody));
   const pos = useRef(new Vector3(position[0], 0, position[1]));
   const next = useRef(new Vector3());
   const yaw = useRef(0);
   const applied = useRef(false);
 
-  // Only reset when the paddock or the animal really changes. Body length is
-  // rounded above, so it is a stable dependency instead of firing every frame.
+  // Stable deps only: body length is rounded above, and the paddock is reduced
+  // to a rect so a new object identity every render cannot retrigger this.
   useEffect(() => {
-    wander.current = createWanderState(animal.id, paddock, halfBody);
-  }, [animal.id, paddock, halfBody]);
+    wander.current = createWanderState(animal.id, padRect as any, halfBody);
+  }, [animal.id, padRect, halfBody]);
 
-  /* ---------------- animation ---------------- */
   const mixer = useRef<AnimationMixer | null>(null);
   const actions = useRef<Record<string, any>>({});
   const currentAction = useRef('');
@@ -134,7 +132,7 @@ export default function AnimalMesh({
     }
 
     if (!paused) {
-      const speed = stepWander(wander.current, pos.current, paddock, halfBody, dt, next.current);
+      const speed = stepWander(wander.current, pos.current, padRect as any, halfBody, dt, next.current);
       pos.current.copy(next.current);
 
       if (speed > 0.01) {
@@ -151,7 +149,6 @@ export default function AnimalMesh({
 
     g.position.set(pos.current.x, 0, pos.current.z);
 
-    // turn smoothly towards the direction of travel
     const base = axis === 'x' ? -Math.PI / 2 : 0;
     const targetYaw = yaw.current + base;
     let d = (targetYaw - g.rotation.y) % (Math.PI * 2);
@@ -185,12 +182,7 @@ export default function AnimalMesh({
       {(selected || hovered) && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
           <ringGeometry args={[bodyLength * 0.42, bodyLength * 0.5, 32]} />
-          <meshBasicMaterial
-            color={selected ? '#7dd3fc' : '#bbf7d0'}
-            transparent
-            opacity={0.7}
-            side={2}
-          />
+          <meshBasicMaterial color={selected ? '#7dd3fc' : '#bbf7d0'} transparent opacity={0.7} side={2} />
         </mesh>
       )}
 

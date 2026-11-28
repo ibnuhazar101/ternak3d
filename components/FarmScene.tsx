@@ -2,24 +2,26 @@
 
 import { OrbitControls, Sky } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { Suspense } from 'react';
-import { ANIMALS, PADDOCKS } from '@/lib/data';
+import { Suspense, useMemo } from 'react';
+import type { Animal, Paddock } from '@/lib/types';
 import AnimalMesh from './AnimalMesh';
 import PaddockFloor from './PaddockFloor';
 import Scenery from './Scenery';
 
-// Where each animal starts its day, spread out inside its paddock.
-function startPositions() {
-  const byPaddock: Record<string, typeof ANIMALS> = {};
-  ANIMALS.forEach((a) => {
-    (byPaddock[a.paddockId] ||= []).push(a);
+/** Spread each animal out inside its paddock so they do not spawn on top of each other. */
+function startPositions(animals: Animal[], paddocks: Paddock[]) {
+  const byPaddock: Record<string, Animal[]> = {};
+  animals.forEach((a) => {
+    if (!a.paddock_id) return;
+    (byPaddock[a.paddock_id] ||= []).push(a);
   });
 
   const positions: Record<string, [number, number]> = {};
   for (const [pid, list] of Object.entries(byPaddock)) {
-    const pad = PADDOCKS.find((p) => p.id === pid)!;
-    const usableW = pad.size[0] - 3;
-    const usableD = pad.size[1] - 3;
+    const pad = paddocks.find((p) => p.id === pid);
+    if (!pad) continue;
+    const usableW = pad.width - 3;
+    const usableD = pad.depth - 3;
     const cols = Math.ceil(Math.sqrt(list.length));
     const rows = Math.ceil(list.length / cols);
     const stepX = usableW / cols;
@@ -28,15 +30,13 @@ function startPositions() {
       const cx = i % cols;
       const cz = Math.floor(i / cols);
       positions[a.id] = [
-        pad.position[0] - usableW / 2 + (cx + 0.5) * stepX,
-        pad.position[1] - usableD / 2 + (cz + 0.5) * stepZ,
+        pad.x - usableW / 2 + (cx + 0.5) * stepX,
+        pad.z - usableD / 2 + (cz + 0.5) * stepZ,
       ];
     });
   }
   return positions;
 }
-
-const START = startPositions();
 
 interface Props {
   selectedId: string | null;
@@ -44,9 +44,22 @@ interface Props {
   now: Date;
   paused?: boolean;
   isMobile?: boolean;
+  animals: Animal[];
+  paddocks: Paddock[];
 }
 
-export default function FarmScene({ selectedId, onSelect, now, paused = false, isMobile = false }: Props) {
+export default function FarmScene({
+  selectedId,
+  onSelect,
+  now,
+  paused = false,
+  isMobile = false,
+  animals,
+  paddocks,
+}: Props) {
+  const START = useMemo(() => startPositions(animals, paddocks), [animals, paddocks]);
+  const placed = useMemo(() => animals.filter((a) => START[a.id]), [animals, START]);
+
   return (
     <Canvas
       shadows={!isMobile}
@@ -79,15 +92,16 @@ export default function FarmScene({ selectedId, onSelect, now, paused = false, i
         <Scenery />
       </Suspense>
 
-      {PADDOCKS.map((p) => (
+      {paddocks.map((p) => (
         <PaddockFloor key={p.id} paddock={p} />
       ))}
 
       <Suspense fallback={null}>
-        {ANIMALS.map((a) => (
+        {placed.map((a) => (
           <AnimalMesh
             key={a.id}
             animal={a}
+            paddock={paddocks.find((p) => p.id === a.paddock_id)!}
             position={START[a.id]}
             now={now}
             selected={selectedId === a.id}
