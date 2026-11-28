@@ -1,6 +1,6 @@
 {
   "name": "ternak3d",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "scripts": {
     "models": "node scripts/fetch-models.mjs",
@@ -8,21 +8,27 @@
     "dev": "next dev",
     "prebuild": "node scripts/fetch-models.mjs",
     "build": "next build",
-    "start": "next start"
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "db:migrate:local": "wrangler d1 execute ternak3d --local --file=./migrations/0001_init.sql",
+    "db:migrate:remote": "wrangler d1 execute ternak3d --remote --file=./migrations/0001_init.sql"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.3",
     "@react-three/fiber": "^8.17.10",
-    "next": "14.2.15",
+    "next": "^15.1.6",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.169.0"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.0.0",
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "@types/three": "^0.169.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^3.99.0"
   }
 }

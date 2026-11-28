@@ -1,6 +1,7 @@
-node_modules/
-.next/
-out/
-*.tsbuildinfo
-dist/
-.DS_Store
+node_modules
+.next
+.open-next
+.wrangler
+.env*.local
+*.log
+public/models
