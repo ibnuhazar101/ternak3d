@@ -8,7 +8,7 @@ import AnimalMesh from './AnimalMesh';
 import PaddockFloor from './PaddockFloor';
 import Scenery from './Scenery';
 
-\/** Where each animal starts its day, spread out inside its paddock. */
+// Where each animal starts its day, spread out inside its paddock.
 function startPositions() {
   const byPaddock: Record<string, typeof ANIMALS> = {};
   ANIMALS.forEach((a) => {
