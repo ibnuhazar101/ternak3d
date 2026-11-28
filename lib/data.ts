@@ -5,8 +5,8 @@ export type Status = 'sehat' | 'bunting' | 'sakit' | 'siap-jual';
 export interface Paddock {
   id: string;
   name: string;
-  position: [number, number]; // x,z on the ground
-  size: [number, number]; // width, depth
+  position: [number, number]; // x,z centre in metres
+  size: [number, number]; // width, depth in metres
 }
 
 export interface Animal {
@@ -16,16 +16,17 @@ export interface Animal {
   breed: string;
   sex: Sex;
   birthDate: string;
-  actualWeight?: number; // kg, from scale/livestock weighing
+  actualWeight?: number; // kg, from livestock scale
   status: Status;
   paddockId: string;
   motherTag?: string;
 }
 
+// Paddocks are sized in real metres (1 unit = 1 m).
 export const PADDOCKS: Paddock[] = [
-  { id: 'a', name: 'Kandang A · Sapi Dewasa', position: [-5, -2], size: [10, 8] },
-  { id: 'b', name: 'Kandang B · Sapi Muda', position: [6, -2], size: [9, 8] },
-  { id: 'c', name: 'Kandang C · Kambing', position: [0, 7], size: [11, 6] },
+  { id: 'a', name: 'Kandang A - Sapi Dewasa', position: [-5, -5], size: [12, 11] },
+  { id: 'b', name: 'Kandang B - Sapi Muda', position: [8, -5], size: [11, 11] },
+  { id: 'c', name: 'Kandang C - Kambing', position: [1.5, 9], size: [13, 8] },
 ];
 
 export const ANIMALS: Animal[] = [
