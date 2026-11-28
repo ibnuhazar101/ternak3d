@@ -3,10 +3,9 @@
 import { Clone, Html, useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Box3, Vector3 } from 'three';
+import { AnimationMixer, Box3, LoopRepeat, Vector3 } from 'three';
 import type { Group } from 'three';
-import { AnimationMixer, LoopOnce, LoopRepeat } from 'three';
-import { ANIMALS, PADDOCKS } from '@/lib/data';
+import { PADDOCKS } from '@/lib/data';
 import type { Animal } from '@/lib/data';
 import { SPECIES, monthsBetween, predictedLength } from '@/lib/growth';
 import { createWanderState, stepWander } from '@/lib/wander';
@@ -19,9 +18,7 @@ interface Props {
   now: Date;
   selected: boolean;
   onSelect: (id: string) => void;
-  /** global pause for the whole herd */
   paused?: boolean;
-  /** slower on phones: fewer frames, same motion */
   reduced?: boolean;
 }
 
@@ -30,14 +27,9 @@ function measure(object: any) {
   const size = new Vector3();
   box.getSize(size);
   const groundY = Number.isFinite(box.min.y) ? box.min.y : 0;
-  return {
-    length: Math.max(size.x, size.z) || 1,
-    height: size.y || 1,
-    groundY,
-  };
+  return { length: Math.max(size.x, size.z) || 1, height: size.y || 1, groundY };
 }
 
-/** Which way the model faces locally, worked out from its bounding box. */
 function longestAxis(object: any): 'x' | 'z' {
   const box = new Box3().setFromObject(object);
   const size = new Vector3();
@@ -62,9 +54,9 @@ export default function AnimalMesh({
   const dims = useMemo(() => measure(scene), [scene]);
   const axis = useMemo(() => longestAxis(scene), [scene]);
 
-  // real-world body length for this animal at the simulated age
+  // body length is rounded to 1 cm so trivial date drift does not retrigger effects
   const months = monthsBetween(animal.birthDate, now);
-  const bodyLength = predictedLength(species, months);
+  const bodyLength = Math.round(predictedLength(species, months) * 100) / 100;
   const scale = bodyLength / dims.length;
 
   const paddock = useMemo(
@@ -73,102 +65,99 @@ export default function AnimalMesh({
   );
 
   /* ---------------- movement ---------------- */
-  const wander = useRef(createWanderState(animal.id, paddock, bodyLength / 2));
+  const halfBody = bodyLength / 2;
+  const wander = useRef(createWanderState(animal.id, paddock, halfBody));
   const pos = useRef(new Vector3(position[0], 0, position[1]));
   const next = useRef(new Vector3());
-  const groupYaw = useRef(0);
-  const started = useRef(false);
+  const yaw = useRef(0);
+  const applied = useRef(false);
 
-  // keep the wander radius in sync when the simulated age changes the body size
+  // Only reset when the paddock or the animal really changes. Body length is
+  // rounded above, so it is a stable dependency instead of firing every frame.
   useEffect(() => {
-    wander.current = createWanderState(animal.id, paddock, bodyLength / 2);
-    started.current = false;
-  }, [paddock, animal.id, bodyLength]);
+    wander.current = createWanderState(animal.id, paddock, halfBody);
+  }, [animal.id, paddock, halfBody]);
 
   /* ---------------- animation ---------------- */
   const mixer = useRef<AnimationMixer | null>(null);
   const actions = useRef<Record<string, any>>({});
-  const current = useRef<string>('');
+  const currentAction = useRef('');
 
   useEffect(() => {
-    if (!animations || animations.length === 0) return;
+    if (!scene) return;
     const m = new AnimationMixer(scene);
     mixer.current = m;
+
     const map: Record<string, any> = {};
-    animations.forEach((clip: any) => {
-      const a = m.clipAction(clip);
-      map[clip.name.toLowerCase()] = a;
+    (animations || []).forEach((clip: any) => {
+      map[clip.name.toLowerCase()] = m.clipAction(clip);
     });
     actions.current = map;
 
-    const idle = map['idle'] ?? map['walk'] ?? Object.values(map)[0];
+    const idle = map['idle'] ?? map['walkslow'] ?? Object.values(map)[0];
     if (idle) {
       idle.reset().setLoop(LoopRepeat, Infinity).play();
-      current.current = 'idle';
+      currentAction.current = (idle.getClip().name || 'idle').toLowerCase();
     }
 
     return () => {
       m.stopAllAction();
       mixer.current = null;
       actions.current = {};
-      current.current = '';
+      currentAction.current = '';
     };
   }, [scene, animations]);
 
   const play = (name: 'idle' | 'walk') => {
-    if (current.current === name) return;
-    const target = actions.current[name] ?? actions.current['walk']; 
-    const prev = actions.current[current.current];
+    if (currentAction.current === name) return;
+    const target = actions.current[name];
     if (!target) return;
+    const prev = actions.current[currentAction.current];
+
     target.reset();
     target.setLoop(LoopRepeat, Infinity);
     target.enabled = true;
     target.setEffectiveWeight(1);
     target.play();
     if (prev && prev !== target) prev.crossFadeTo(target, 0.25, false);
-    current.current = name;
+    currentAction.current = name;
   };
 
-  useFrame((state, delta) => {
+  useFrame((_state, delta) => {
     const g = group.current;
     if (!g) return;
-    // clamp delta so tab-away jumps do not teleport the herd
     const dt = Math.min(delta, 0.05);
 
-    if (!started.current) {
+    if (!applied.current) {
       g.position.set(pos.current.x, 0, pos.current.z);
-      started.current = true;
+      applied.current = true;
     }
 
     if (!paused) {
-      const speed = stepWander(wander.current, pos.current, paddock, bodyLength / 2, dt, next.current);
+      const speed = stepWander(wander.current, pos.current, paddock, halfBody, dt, next.current);
       pos.current.copy(next.current);
 
-      // face the direction of travel
       if (speed > 0.01) {
-        groupYaw.current = wander.current.heading;
+        yaw.current = wander.current.heading;
         play('walk');
-        const walkAction = actions.current['walk'];
-        if (walkAction) {
-          // clip speed follows ground speed so hooves do not skate
-          walkAction.timeScale = Math.max(0.5, Math.min(2, speed / WALK_SPEED_REF));
-        }
+        const walk = actions.current['walk'];
+        if (walk) walk.timeScale = Math.max(0.5, Math.min(2, speed / WALK_SPEED_REF));
       } else {
         play('idle');
       }
+
+      if (mixer.current) mixer.current.update(dt);
     }
 
     g.position.set(pos.current.x, 0, pos.current.z);
 
-    // model's local forward axis -> world heading
+    // turn smoothly towards the direction of travel
     const base = axis === 'x' ? -Math.PI / 2 : 0;
-    const targetYaw = groupYaw.current + base;
+    const targetYaw = yaw.current + base;
     let d = (targetYaw - g.rotation.y) % (Math.PI * 2);
     if (d > Math.PI) d -= Math.PI * 2;
     if (d < -Math.PI) d += Math.PI * 2;
     g.rotation.y += Math.max(-dt * 3, Math.min(dt * 3, d));
-
-    if (mixer.current) mixer.current.update(dt);
   });
 
   return (
