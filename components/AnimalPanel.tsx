@@ -2,7 +2,7 @@
 
 import type { Animal } from '@/lib/data';
 import { STATUS_LABEL } from '@/lib/data';
-import { SPECIES, formatAge, growthCurve, monthsBetween, predictedWeight } from '@/lib/growth';
+import { SPECIES, formatAge, growthCurve, monthsBetween, predictedLength, predictedWeight } from '@/lib/growth';
 
 const STATUS_COLOR: Record<string, string> = {
   sehat: '#4ade80',
@@ -32,9 +32,6 @@ function GrowthChart({ months, species }: { months: number; species: keyof typeo
       <line x1={0} y1={h} x2={w} y2={h} stroke="#28402a" strokeWidth={1} />
       <path d={path} fill="none" stroke="#7dd3a0" strokeWidth={2} strokeLinecap="round" />
       <circle cx={cx} cy={cy} r={4} fill="#e7f5e9" stroke="#4ade80" strokeWidth={2} />
-      <text x={cx} y={cy - 9} fill="#e7f5e9" fontSize={9} textAnchor="middle">
-        {'umur ini'}
-      </text>
     </svg>
   );
 }
@@ -60,6 +57,7 @@ export default function AnimalPanel({ animal, now, onClose }: Props) {
   const months = monthsBetween(animal.birthDate, now);
   const predicted = predictedWeight(profile, months);
   const shown = animal.actualWeight ?? predicted;
+  const bodyLength = predictedLength(profile, months);
   const adultPct = Math.min(100, (shown / profile.matureWeight) * 100);
 
   return (
@@ -92,7 +90,7 @@ export default function AnimalPanel({ animal, now, onClose }: Props) {
           label={animal.actualWeight ? 'Bobot timbang' : 'Bobot estimasi'}
           value={Math.round(shown) + ' kg'}
         />
-        <Stat label="Bobot dewasa" value={Math.round(profile.matureWeight) + ' kg'} />
+        <Stat label="Panjang badan" value={bodyLength.toFixed(2) + ' m'} />
       </div>
 
       <div style={{ marginTop: 14 }}>
@@ -112,12 +110,12 @@ export default function AnimalPanel({ animal, now, onClose }: Props) {
       <div style={{ ...styles.grid, marginTop: 16 }}>
         <Stat label="+3 bulan" value={Math.round(predictedWeight(profile, months + 3)) + ' kg'} />
         <Stat label="+6 bulan" value={Math.round(predictedWeight(profile, months + 6)) + ' kg'} />
+        <Stat label="Dewasa" value={Math.round(profile.matureWeight) + ' kg / ' + profile.adultLength + ' m'} />
         <Stat label="Masa bunting" value={profile.gestationDays + ' hari'} />
-        <Stat label="Induk" value={animal.motherTag || '-'} />
       </div>
 
       <p style={{ margin: '16px 0 0', fontSize: 11, color: '#6f8f78', lineHeight: 1.5 }}>
-        Ukuran 3D dihitung dari kurva pertumbuhan logistik. Bila ada bobot timbang aktual, bobot itu yang dipakai.
+        Ukuran 3D memakai skala meter sungguhan: sapi dewasa ~2,45 m, kambing dewasa ~1,1 m. Grafik di atas adalah bobot.
       </p>
     </div>
   );
